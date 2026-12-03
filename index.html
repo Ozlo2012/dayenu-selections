@@ -1,20 +1,445 @@
 <!DOCTYPE html>
-<html>
-  <head>
-  <title>Dayenu Selections</title>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dayenu | Storefront</title>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body>
-<iframe scr="https://script.google.com/macros/s/AKfycbyULcETsJqU0Nb_LeoQKkNTXlDwpAByx0Fvet6h7wpfi5WvxBb8ok5-F-kdOKei_pE0/exec?page=index" 
-  width="100%"
-  height="100%"
-  allowfullscreen="true"
-  style="position: fixed; top: 0; left; 0; width:100%; height:100%; border:none;"></iframe>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans selection:bg-teal-500 selection:text-slate-950 pb-24">
+
+  <div id="loader" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center gap-3">
+    <div class="w-10 h-10 border-4 border-teal-500 border-t-transparent rounded-full animate-spin"></div>
+    <p id="loader-text" class="text-xs font-bold text-teal-400 tracking-wide">Loading catalog...</p>
+  </div>
+
+  <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 py-3">
+    <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+      <div>
+        <h1 id="store-brand-title" class="text-base font-black tracking-tight text-white flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span> DAYENU STORE
+        </h1>
+        <p id="store-brand-tagline" class="text-[11px] text-slate-400">Curated Selections • Browse & Order</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="loadStoreCatalog()" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-bold text-teal-400 transition">↻ Refresh</button>
+        <a href="https://script.google.com/macros/s/AKfycbzF8_8o4bb83f8QlEV9k4FveR6ycaeEenHDNtyZ-4g/exec?page=staff" target="_top" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-[11px] font-bold text-slate-300 transition">Staff</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto p-4 space-y-5">
+    <div class="flex flex-col sm:flex-row gap-2">
+      <input id="store-search" oninput="renderStorefront()" type="text" placeholder="Search products or SKU..." class="flex-1 bg-slate-900 border border-slate-800 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-teal-500" />
+      <select id="store-category" onchange="renderStorefront()" class="bg-slate-900 border border-slate-800 rounded-2xl px-4 py-2.5 text-xs text-white focus:outline-none focus:border-teal-500">
+        <option value="ALL">All Categories</option>
+      </select>
+    </div>
+
+    <section id="bag-box" class="hidden bg-slate-900 border border-teal-500/40 p-4 rounded-3xl space-y-3">
+      <div class="flex items-center justify-between">
+        <span id="bag-badge" class="text-xs font-black text-teal-400">0 item(s) in bag</span>
+        <button type="button" onclick="clearBag()" class="text-[11px] font-bold text-rose-400 hover:underline">Clear Bag</button>
+      </div>
+      <div id="bag-items" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+
+      <div class="flex gap-2 pt-2 border-t border-slate-800">
+        <input id="bag-promo-input" type="text" placeholder="Promo code (e.g., BUNDLE10, POPUP50)" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white uppercase font-mono focus:outline-none focus:border-teal-500" />
+        <button type="button" onclick="applyStorePromo()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-teal-400 transition">Apply</button>
+      </div>
+      <p id="bag-promo-msg" class="hidden text-[11px] font-bold"></p>
+
+      <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+        <div>
+          <p id="bag-subtotal-line" class="hidden text-[10px] text-slate-400">Subtotal: ₱0.00 • Discount: -₱0.00</p>
+          <p class="text-[10px] text-slate-400">Estimated Total</p>
+          <p id="bag-total" class="text-lg font-black text-white">₱0.00</p>
+        </div>
+        <button type="button" onclick="openOrderSummaryModal()" class="px-5 py-3 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black shadow-lg transition">Review Order →</button>
+      </div>
+    </section>
+
+    <section id="store-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3.5"></section>
+  </main>
+
+  <div id="detail-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-5 space-y-3.5 my-auto">
+      <div class="flex items-center justify-between">
+        <span id="detail-sku" class="text-[10px] font-black bg-teal-500/20 text-teal-400 px-2 py-0.5 rounded uppercase">SKU</span>
+        <button type="button" onclick="closeDetailModal()" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+
+      <div class="space-y-2">
+        <div class="h-56 w-full bg-slate-950 rounded-2xl overflow-hidden border border-slate-800">
+          <img id="detail-img" src="" referrerpolicy="no-referrer" alt="Product photo" class="w-full h-full object-cover" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button type="button" id="btn-view-front" onclick="setDetailPhotoSide('front')" class="py-1.5 rounded-xl text-xs font-bold bg-teal-500 text-slate-950 transition">Front View</button>
+          <button type="button" id="btn-view-back" onclick="setDetailPhotoSide('back')" class="py-1.5 rounded-xl text-xs font-bold bg-slate-950 text-slate-400 border border-slate-800 transition">Back View</button>
+        </div>
+      </div>
+
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 id="detail-name" class="text-base font-black text-white">Product</h3>
+          <p id="detail-stock" class="text-[11px] text-slate-400">Available</p>
+        </div>
+        <span id="detail-price" class="text-lg font-black text-teal-400">₱0.00</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 mb-1">Size</label>
+          <select id="detail-size" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"></select>
+        </div>
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 mb-1">Color</label>
+          <select id="detail-color" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white"></select>
+        </div>
+      </div>
+
+      <button type="button" onclick="addSelectedVariantToBag()" class="w-full py-3 rounded-2xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-black transition">Add to Bag</button>
+    </div>
+  </div>
+
+  <div id="order-modal" class="hidden fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-5 space-y-3.5 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-white">Order Summary</h3>
+        <button type="button" onclick="closeOrderSummaryModal()" class="text-slate-400 hover:text-white text-sm font-bold">✕</button>
+      </div>
+      <p id="order-fulfillment-note" class="text-[11px] text-teal-300 bg-teal-500/10 border border-teal-500/30 rounded-xl px-3 py-2"></p>
+      <div id="order-summary-items" class="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-1.5 max-h-44 overflow-y-auto text-xs"></div>
+      <div class="bg-slate-950 border border-slate-800 px-4 py-3 rounded-2xl space-y-1">
+        <div class="flex justify-between text-xs text-slate-400">
+          <span>Subtotal</span>
+          <span id="order-summary-subtotal">₱0.00</span>
+        </div>
+        <div id="order-summary-discount-row" class="hidden flex justify-between text-xs text-amber-400 font-bold">
+          <span id="order-summary-discount-label">Promo</span>
+          <span id="order-summary-discount">-₱0.00</span>
+        </div>
+        <div class="flex justify-between items-center pt-1 border-t border-slate-800">
+          <span class="text-xs font-bold text-slate-300">Total</span>
+          <span id="order-summary-total" class="text-lg font-black text-teal-400">₱0.00</span>
+        </div>
+      </div>
+      <textarea id="order-summary-text" rows="7" readonly class="w-full bg-slate-950 border border-slate-800 rounded-2xl p-3 text-[11px] font-mono text-slate-300 focus:outline-none"></textarea>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="copyOrderSummary()" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white transition">📋 Copy Summary</button>
+        <button type="button" onclick="closeOrderSummaryModal()" class="py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-xs font-black text-slate-950 transition">Done</button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    window.onload = function() {
-    document.querySelector('iframe;).requestfullscreen().catch((err) => {
-    console.error('Error attempting to enable full-screen mode:${err.message}');
-    });
+    const DEFAULT_IMG = "https://lh3.googleusercontent.com/d/1m7xX-zLD7CqbMRzN5Dr6C7iU0AMIM_xQ=w800";
+  
+  let storeConfig = {
+      STORE_NAME: 'DAYENU STORE',
+      STORE_TAGLINE: 'Curated Selections • Browse & Order',
+      CURRENCY_SYMBOL: '₱',
+      ORDER_FULFILLMENT: 'Pop-Up Bazaar Pick-up & Local Delivery',
+      BOOTH_LOCATION: 'Bazaar Stall #14, Ground Floor Hall',
+      HIDE_OUT_OF_STOCK: false
     };
+    let inventory = [];
+    let promos = [];
+    let activePromo = null;
+    let bag = [];
+    let activeDetailItem = null;
+
+    function cur() {
+      return storeConfig.CURRENCY_SYMBOL || '₱';
+    }
+
+    function fmtMoney(val) {
+      return `${cur()}${Number(val || 0).toFixed(2)}`;
+    }
+
+    function applyStoreConfig(cfg) {
+      if (!cfg) return;
+      storeConfig = Object.assign({}, storeConfig, cfg);
+      document.title = `${String(storeConfig.STORE_NAME || 'Storefront').toUpperCase()} | Storefront`;
+      const titleEl = document.getElementById('store-brand-title');
+      const tagEl = document.getElementById('store-brand-tagline');
+      if (titleEl) titleEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span> ${storeConfig.STORE_NAME}`;
+      if (tagEl) tagEl.textContent = storeConfig.STORE_TAGLINE;
+    }
+
+    function setLoading(isLoading, text = "Loading catalog...") {
+      document.getElementById('loader').classList.toggle('hidden', !isLoading);
+      document.getElementById('loader-text').textContent = text;
+    }
+
+    function normalizeInventory(list) {
+      if (!Array.isArray(list)) return [];
+      const base = storeConfig.HIDE_OUT_OF_STOCK
+        ? list.filter(i => (Number(i.stock) || 0) > 0)
+        : list;
+      return base.map(item => ({
+        ...item,
+        price: Number(item.price) || 0,
+        stock: Number(item.stock) || 0,
+        category: item.category || 'General',
+        image: item.image || DEFAULT_IMG,
+        backImage: item.backImage || item.image || DEFAULT_IMG,
+        sizes: Array.isArray(item.sizes) && item.sizes.length ? item.sizes : ['S', 'M', 'L', 'XL'],
+        colors: Array.isArray(item.colors) && item.colors.length ? item.colors : ['Classic Black', 'Natural', 'Teal']
+      }));
+    }
+
+    function loadStoreCatalog() {
+      setLoading(true, "Loading products...");
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(data => {
+            if (data && data.config) applyStoreConfig(data.config);
+            const rawList = Array.isArray(data) ? data : (data && data.inventory ? data.inventory : []);
+            inventory = normalizeInventory(rawList);
+            promos = (data && Array.isArray(data.promos)) ? data.promos : [];
+            populateCategories();
+            renderStorefront();
+            renderBag();
+            setLoading(false);
+          })
+          .withFailureHandler(() => {
+            renderStorefront();
+            setLoading(false);
+          })
+          .getStorefrontData();
+      } else {
+        renderStorefront();
+        setLoading(false);
+      }
+    }
+
+    function populateCategories() {
+      const sel = document.getElementById('store-category');
+      const current = sel.value || 'ALL';
+      const cats = Array.from(new Set(inventory.map(i => i.category).filter(Boolean)));
+      sel.innerHTML = `<option value="ALL">All Categories</option>` + cats.map(c => `<option value="${c}">${c}</option>`).join('');
+      sel.value = cats.includes(current) ? current : 'ALL';
+    }
+
+    function renderStorefront() {
+      const q = (document.getElementById('store-search').value || '').toLowerCase().trim();
+      const cat = document.getElementById('store-category').value;
+      const items = inventory.filter(i => {
+        const matchesCat = cat === 'ALL' || i.category === cat;
+        const matchesQuery = !q || String(i.name || '').toLowerCase().includes(q) || String(i.sku || '').toLowerCase().includes(q);
+        return matchesCat && matchesQuery;
+      });
+
+      const grid = document.getElementById('store-grid');
+      if (!items.length) {
+        grid.innerHTML = '<p class="col-span-full text-xs text-slate-500 text-center py-10">No products match your search.</p>';
+        return;
+      }
+
+      grid.innerHTML = items.map(item => {
+        const outOfStock = item.stock <= 0;
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col justify-between ${outOfStock ? 'opacity-50' : 'hover:border-teal-400'} transition">
+            <button type="button" onclick="openDetailModal('${item.id}')" class="text-left">
+              <div class="h-36 w-full bg-slate-950 relative">
+                <img src="${item.image}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=DEFAULT_IMG;" alt="${item.name}" class="w-full h-full object-cover" />
+                <span class="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px] font-bold ${outOfStock ? 'bg-rose-500/20 text-rose-300' : 'bg-slate-950/80 text-teal-300'}">${outOfStock ? 'Out of Stock' : item.stock + ' left'}</span>
+              </div>
+              <div class="p-3 pb-1">
+                <span class="text-[9px] font-bold text-teal-400 uppercase">${item.category}</span>
+                <h2 class="text-xs font-bold text-white mt-0.5 line-clamp-1">${item.name}</h2>
+              </div>
+            </button>
+            <div class="p-3 pt-2 flex items-center justify-between">
+              <span class="text-sm font-black text-teal-400">${fmtMoney(item.price)}</span>
+              <button type="button" onclick="openDetailModal('${item.id}')" ${outOfStock ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl bg-teal-500 hover:bg-teal-400 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 text-[11px] font-black transition">Select</button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function openDetailModal(id) {
+      const item = inventory.find(i => String(i.id) === String(id));
+      if (!item) return;
+      activeDetailItem = item;
+      document.getElementById('detail-sku').textContent = item.sku;
+      document.getElementById('detail-name').textContent = item.name;
+      document.getElementById('detail-price').textContent = fmtMoney(item.price);
+      document.getElementById('detail-stock').textContent = item.stock > 0 ? `${item.stock} in stock` : 'Out of stock';
+      document.getElementById('detail-size').innerHTML = item.sizes.map(s => `<option value="${s}">${s}</option>`).join('');
+      document.getElementById('detail-color').innerHTML = item.colors.map(c => `<option value="${c}">${c}</option>`).join('');
+      setDetailPhotoSide('front');
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function setDetailPhotoSide(side) {
+      if (!activeDetailItem) return;
+      const isBack = side === 'back';
+      document.getElementById('detail-img').src = isBack ? (activeDetailItem.backImage || activeDetailItem.image) : activeDetailItem.image;
+      document.getElementById('btn-view-front').className = !isBack
+        ? 'py-1.5 rounded-xl text-xs font-bold bg-teal-500 text-slate-950 transition'
+        : 'py-1.5 rounded-xl text-xs font-bold bg-slate-950 text-slate-400 border border-slate-800 transition';
+      document.getElementById('btn-view-back').className = isBack
+        ? 'py-1.5 rounded-xl text-xs font-bold bg-teal-500 text-slate-950 transition'
+        : 'py-1.5 rounded-xl text-xs font-bold bg-slate-950 text-slate-400 border border-slate-800 transition';
+    }
+
+    function closeDetailModal() {
+      activeDetailItem = null;
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
+
+    function addSelectedVariantToBag() {
+      if (!activeDetailItem || activeDetailItem.stock <= 0) return;
+      const size = document.getElementById('detail-size').value;
+      const color = document.getElementById('detail-color').value;
+      const key = `${activeDetailItem.id}__${size}__${color}`;
+      const existing = bag.find(b => b.key === key);
+      const currentTotalQty = bag.filter(b => b.id === activeDetailItem.id).reduce((sum, b) => sum + b.qty, 0);
+      if (currentTotalQty + 1 > activeDetailItem.stock) {
+        return alert('Reached available stock for this item.');
+      }
+      if (existing) existing.qty += 1;
+      else bag.push({ key, id: activeDetailItem.id, name: activeDetailItem.name, sku: activeDetailItem.sku, price: activeDetailItem.price, qty: 1, size, color });
+      closeDetailModal();
+      renderBag();
+    }
+
+    function clearBag() {
+      bag = [];
+      activePromo = null;
+      document.getElementById('bag-promo-input').value = '';
+      document.getElementById('bag-promo-msg').classList.add('hidden');
+      renderBag();
+    }
+
+    function computeBagTotals() {
+      const subtotal = bag.reduce((s, b) => s + b.price * b.qty, 0);
+      let discount = 0;
+      if (activePromo && subtotal >= (activePromo.minSpend || 0)) {
+        discount = activePromo.type === 'percent'
+          ? subtotal * (activePromo.value / 100)
+          : activePromo.value;
+        discount = Math.min(subtotal, Math.max(0, Math.round(discount * 100) / 100));
+      }
+      const total = Math.max(0, Math.round((subtotal - discount) * 100) / 100);
+      return { subtotal, discount, total };
+    }
+
+    function applyStorePromo() {
+      const code = (document.getElementById('bag-promo-input').value || '').trim().toUpperCase();
+      const msgEl = document.getElementById('bag-promo-msg');
+      msgEl.classList.remove('hidden');
+      if (!code) {
+        activePromo = null;
+        msgEl.classList.add('hidden');
+        renderBag();
+        return;
+      }
+      const match = promos.find(p => p.active && String(p.code).toUpperCase() === code);
+      if (!match) {
+        activePromo = null;
+        msgEl.textContent = 'Invalid or inactive promo code.';
+        msgEl.className = 'text-[11px] font-bold text-rose-400';
+        renderBag();
+        return;
+      }
+      const subtotal = bag.reduce((s, b) => s + b.price * b.qty, 0);
+      if (subtotal < (match.minSpend || 0)) {
+        activePromo = null;
+        msgEl.textContent = `Minimum spend of ${fmtMoney(match.minSpend)} required for ${match.code}.`;
+        msgEl.className = 'text-[11px] font-bold text-amber-400';
+        renderBag();
+        return;
+      }
+      activePromo = match;
+      const desc = match.type === 'percent' ? `${match.value}% off` : `${fmtMoney(match.value)} off`;
+      msgEl.textContent = `Applied ${match.code} (${desc})!`;
+      msgEl.className = 'text-[11px] font-bold text-teal-400';
+      renderBag();
+    }
+
+    function renderBag() {
+      const box = document.getElementById('bag-box');
+      if (!bag.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      const { subtotal, discount, total } = computeBagTotals();
+      const count = bag.reduce((s, b) => s + b.qty, 0);
+      document.getElementById('bag-badge').textContent = `${count} item(s) in bag`;
+      document.getElementById('bag-total').textContent = fmtMoney(total);
+
+      const subLine = document.getElementById('bag-subtotal-line');
+      if (discount > 0 && activePromo) {
+        subLine.textContent = `Subtotal: ${fmtMoney(subtotal)} • ${activePromo.code}: -${fmtMoney(discount)}`;
+        subLine.classList.remove('hidden');
+      } else {
+        subLine.classList.add('hidden');
+      }
+
+      document.getElementById('bag-items').innerHTML = bag.map(b => `
+        <div class="flex justify-between items-center bg-slate-950 px-3 py-2 rounded-xl text-xs">
+          <span>${b.qty}x ${b.name} <span class="text-slate-400">(${b.size}, ${b.color})</span></span>
+          <span class="font-bold text-teal-400">${fmtMoney(b.price * b.qty)}</span>
+        </div>`).join('');
+    }
+
+    function openOrderSummaryModal() {
+      if (!bag.length) return;
+      const { subtotal, discount, total } = computeBagTotals();
+      const fulfillmentLine = [storeConfig.ORDER_FULFILLMENT, storeConfig.BOOTH_LOCATION].filter(Boolean).join(' • ');
+      const noteEl = document.getElementById('order-fulfillment-note');
+      if (noteEl) {
+        noteEl.textContent = fulfillmentLine;
+        noteEl.classList.toggle('hidden', !fulfillmentLine);
+      }
+
+      document.getElementById('order-summary-items').innerHTML = bag.map(b => `
+        <div class="flex justify-between text-slate-300">
+          <span>${b.qty}x ${b.name} (${b.size}, ${b.color})</span>
+          <span class="font-bold text-teal-400">${fmtMoney(b.price * b.qty)}</span>
+        </div>`).join('');
+      document.getElementById('order-summary-subtotal').textContent = fmtMoney(subtotal);
+      document.getElementById('order-summary-total').textContent = fmtMoney(total);
+
+      const discRow = document.getElementById('order-summary-discount-row');
+      if (discount > 0 && activePromo) {
+        document.getElementById('order-summary-discount-label').textContent = `Promo (${activePromo.code})`;
+        document.getElementById('order-summary-discount').textContent = `-${fmtMoney(discount)}`;
+        discRow.classList.remove('hidden');
+      } else {
+        discRow.classList.add('hidden');
+      }
+
+      const lines = [
+        `${String(storeConfig.STORE_NAME || 'DAYENU').toUpperCase()} ORDER SUMMARY`,
+        ...(fulfillmentLine ? [`Fulfillment: ${fulfillmentLine}`] : []),
+        '--------------------',
+        ...bag.map(b => `- ${b.qty}x ${b.name} [${b.sku}] (${b.size}, ${b.color}): ${fmtMoney(b.price * b.qty)}`),
+        '--------------------',
+        `SUBTOTAL: ${fmtMoney(subtotal)}`,
+        ...(discount > 0 && activePromo ? [`PROMO (${activePromo.code}): -${fmtMoney(discount)}`] : []),
+        `TOTAL: ${fmtMoney(total)}`
+      ];
+      document.getElementById('order-summary-text').value = lines.join('\n');
+      document.getElementById('order-modal').classList.remove('hidden');
+    }
+
+    function closeOrderSummaryModal() {
+      document.getElementById('order-modal').classList.add('hidden');
+    }
+
+    function copyOrderSummary() {
+      const ta = document.getElementById('order-summary-text');
+      ta.select();
+      navigator.clipboard?.writeText(ta.value).catch(() => document.execCommand('copy'));
+      alert('Order summary copied.');
+    }
+
+    window.onload = loadStoreCatalog;
   </script>
 </body>
 </html>
